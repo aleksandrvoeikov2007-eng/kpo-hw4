@@ -1,0 +1,9 @@
+.git
+data
+bin
+docs
+integration
+scripts
+*.zip
+*.exe
+coverage.out
