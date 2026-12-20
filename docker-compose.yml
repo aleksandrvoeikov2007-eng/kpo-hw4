@@ -1,0 +1,94 @@
+services:
+  nats:
+    image: nats:2.15.4-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - messages:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  orders:
+    build:
+      context: .
+      args:
+        APP: orders
+    environment:
+      ADDR: ":8085"
+      DB_PATH: /data/orders.db
+      NATS_URL: nats://nats:4222
+    volumes:
+      - orders-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8085/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      nats:
+        condition: service_healthy
+    restart: unless-stopped
+
+  payments:
+    build:
+      context: .
+      args:
+        APP: payments
+    environment:
+      ADDR: ":8086"
+      DB_PATH: /data/payments.db
+      NATS_URL: nats://nats:4222
+    volumes:
+      - payments-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8086/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      nats:
+        condition: service_healthy
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      args:
+        APP: gateway
+    environment:
+      ADDR: ":8084"
+      ORDERS_URL: http://orders:8085
+      PAYMENTS_URL: http://payments:8086
+    ports:
+      - "8084:8084"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8084/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      orders:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+    restart: unless-stopped
+
+  check:
+    profiles: ["tools"]
+    build:
+      context: .
+      args:
+        APP: check
+    environment:
+      BASE_URL: http://gateway:8084
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  messages:
+  orders-data:
+  payments-data:

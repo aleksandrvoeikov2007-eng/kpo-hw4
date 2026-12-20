@@ -1,0 +1,83 @@
+asyncapi: 2.6.0
+info:
+  title: События ВышМаркета
+  version: 1.0.0
+servers:
+  local:
+    url: nats:4222
+    protocol: nats
+    description: Внутренняя сеть Compose; JetStream включён.
+channels:
+  orders.created:
+    description: Orders публикует, Payments получает.
+    publish:
+      message:
+        name: orders.created
+        contentType: application/json
+        payload: &id002
+          type: object
+          required:
+          - id
+          - type
+          - order_id
+          - user_id
+          - amount
+          properties:
+            id: &id001
+              type: string
+              pattern: ^[A-Za-z0-9_-]{1,80}$
+            type:
+              type: string
+              const: orders.created
+            order_id: *id001
+            user_id: *id001
+            amount: &id003
+              type: integer
+              format: int64
+              minimum: 1
+              maximum: 1000000000000
+              description: Сумма в копейках, целое число.
+    subscribe:
+      message:
+        name: orders.created
+        contentType: application/json
+        payload: *id002
+  payments.completed:
+    description: Payments публикует, Orders получает.
+    publish:
+      message:
+        name: payments.completed
+        contentType: application/json
+        payload: &id004
+          type: object
+          required:
+          - id
+          - type
+          - order_id
+          - user_id
+          - amount
+          - status
+          properties:
+            id: *id001
+            type:
+              type: string
+              const: payments.completed
+            order_id: *id001
+            user_id: *id001
+            amount: *id003
+            status:
+              type: string
+              enum:
+              - FINISHED
+              - CANCELLED
+            reason:
+              type: string
+              enum:
+              - ACCOUNT_NOT_FOUND
+              - INSUFFICIENT_FUNDS
+              description: Обязательно для CANCELLED. Для FINISHED отсутствует.
+    subscribe:
+      message:
+        name: payments.completed
+        contentType: application/json
+        payload: *id004

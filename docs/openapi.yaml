@@ -1,0 +1,403 @@
+openapi: 3.0.3
+info:
+  title: ВышМаркет
+  version: 1.0.0
+  description: Счета, заказы и асинхронная оплата через API Gateway. Все денежные
+    значения — целые копейки.
+servers:
+- url: http://localhost:8084
+paths:
+  /health:
+    get:
+      summary: Работоспособность Gateway
+      responses:
+        '200':
+          description: Процесс работает
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - ok
+  /accounts:
+    post:
+      summary: Создать единственный счёт пользователя
+      parameters:
+      - $ref: '#/components/parameters/User'
+      responses:
+        '201':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          description: Некорректные данные или заголовки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Конфликт данных, ключа или лимита баланса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Ошибка базы данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Сервис не ответил вовремя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /accounts/balance:
+    get:
+      summary: Посмотреть баланс счёта
+      parameters:
+      - $ref: '#/components/parameters/User'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          description: Некорректные данные или заголовки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Запись не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Ошибка базы данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Сервис не ответил вовремя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /accounts/topups:
+    post:
+      summary: Пополнить счёт идемпотентно
+      parameters:
+      - $ref: '#/components/parameters/User'
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          description: Некорректные данные или заголовки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Запись не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Конфликт данных, ключа или лимита баланса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Ошибка базы данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Сервис не ответил вовремя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Topup'
+  /orders:
+    post:
+      summary: Создать заказ и асинхронно запустить оплату
+      parameters:
+      - $ref: '#/components/parameters/User'
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '202':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Некорректные данные или заголовки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Конфликт данных, ключа или лимита баланса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Ошибка базы данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Сервис не ответил вовремя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Существующий заказ при повторе Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrder'
+      description: 202 означает сохранение заказа в NEW и задачи Outbox. Оплата завершается
+        позднее. Повтор с тем же ключом и телом возвращает 200 и тот же заказ; другое
+        тело — 409.
+    get:
+      summary: Список заказов текущего пользователя
+      parameters:
+      - $ref: '#/components/parameters/User'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+        '400':
+          description: Некорректные данные или заголовки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Ошибка базы данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Сервис не ответил вовремя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /orders/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema: &id001
+        type: string
+        pattern: ^[A-Za-z0-9_-]{1,80}$
+    get:
+      summary: Заказ и его статус; чужой заказ возвращает 404
+      parameters:
+      - $ref: '#/components/parameters/User'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: Некорректные данные или заголовки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Запись не найдена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Ошибка базы данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Сервис недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: Сервис не ответил вовремя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Account:
+      type: object
+      required:
+      - user_id
+      - balance
+      properties:
+        user_id: *id001
+        balance:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+          description: Сумма в копейках, целое число.
+    Order:
+      type: object
+      required:
+      - id
+      - user_id
+      - amount
+      - description
+      - status
+      - created_at
+      properties:
+        id: *id001
+        user_id: *id001
+        amount: &id002
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000000
+          description: Сумма в копейках, целое число.
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+        status:
+          type: string
+          enum:
+          - NEW
+          - FINISHED
+          - CANCELLED
+        created_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          enum:
+          - ACCOUNT_NOT_FOUND
+          - INSUFFICIENT_FUNDS
+    Topup:
+      type: object
+      required:
+      - amount
+      properties:
+        amount: *id002
+      additionalProperties: false
+    CreateOrder:
+      type: object
+      required:
+      - amount
+      - description
+      properties:
+        amount: *id002
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+      additionalProperties: false
+    Error:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+  parameters:
+    User:
+      name: X-User-ID
+      in: header
+      required: true
+      schema: *id001
+      description: Пользователь из внешней инфраструктуры; в тестах указывается вручную.
+    Key:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: *id001
+      description: Повтор одной операции использует прежний ключ; новая операция —
+        новый.
